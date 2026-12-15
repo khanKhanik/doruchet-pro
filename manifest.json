@@ -1,0 +1,17 @@
+{
+  "name": "ДорУчёт PRO — Учёт техники и смен",
+  "short_name": "ДорУчёт PRO",
+  "description": "Облачный учёт рейсов самосвалов, работы КДМ, содержания дорог и табелей",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

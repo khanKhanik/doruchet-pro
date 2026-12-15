@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<title>ДорУчёт PRO</title>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;margin:0;padding:0}
+body{background:#f1f5f9;color:#0f172a;padding-bottom:75px}
+header{background:#0f172a;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100}
+.logo{font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}
+.badge{font-size:11px;padding:3px 8px;border-radius:12px;background:#16a34a;color:#fff;font-weight:600}
+.badge.off{background:#dc2626}
+.wrap{max-width:960px;margin:14px auto;padding:0 12px}
+.card{background:#fff;border-radius:14px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,.06);margin-bottom:14px}
+h2{font-size:17px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h3{font-size:15px;margin:12px 0 8px;color:#334155}
+input,select,textarea{width:100%;padding:11px 12px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:15px;margin-bottom:10px;background:#fff;color:#0f172a}
+input::placeholder,textarea::placeholder{color:#94a3b8;font-style:italic;opacity:1}
+input:focus,select:focus{outline:none;border-color:#2563eb}
+button{padding:11px 16px;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn-p{background:#2563eb;color:#fff;width:100%}
+.btn-g{background:#16a34a;color:#fff}
+.btn-r{background:#dc2626;color:#fff}
+.btn-o{background:#e2e8f0;color:#0f172a}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px;width:auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+@media(max-width:640px){.grid2,.grid3{grid-template-columns:1fr}}
+.stat{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center}
+.stat b{display:block;font-size:20px;color:#0f172a}
+.stat span{font-size:12px;color:#64748b}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px}
+.tab{background:#e2e8f0;color:#334155;white-space:nowrap;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700}
+.tab.active{background:#0f172a;color:#fff}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+th,td{padding:8px 6px;border-bottom:1px solid #e2e8f0;text-align:left;vertical-align:middle}
+th{background:#f8fafc;color:#475569;font-weight:700}
+.empty-hint{background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:10px;padding:14px;color:#94a3b8;font-size:13px;font-style:italic;margin:8px 0}
+.status-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+@media(max-width:640px){.status-bar{grid-template-columns:1fr}}
+.st-box{border:1px solid #e2e8f0;border-radius:10px;padding:9px;font-size:12px;background:#f8fafc}
+.st-box.ok{border-color:#86efac;background:#f0fdf4;color:#166534}
+.st-box.wait{border-color:#fde68a;background:#fffbeb;color:#92400e}
+canvas.sig{border:2px dashed #94a3b8;border-radius:10px;background:#fff;width:100%;height:130px;touch-action:none}
+.fb-btn{position:fixed;bottom:14px;right:14px;background:#0f172a;color:#fff;padding:10px 14px;border-radius:24px;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.25);z-index:90}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:200}
+.modal.open{display:flex}
+.modal-box{background:#fff;border-radius:14px;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow-y:auto}
+.code-pill{display:inline-block;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 9px;border-radius:7px;font-family:monospace;font-weight:800;font-size:15px}
+.pass-wrap{position:relative}
+.pass-wrap input{padding-right:44px;letter-spacing:2px;font-weight:700;text-align:center;font-size:18px}
+.eye-btn{position:absolute;right:8px;top:7px;background:transparent;color:#64748b;padding:6px;font-size:16px}
+@media print{.no-print,header,.fb-btn,.tabs{display:none!important}body{background:#fff;padding:0}.card{box-shadow:none;border:1px solid #cbd5e1}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">🚛 ДорУчёт PRO <span id="netBadge" class="badge">☁️ Онлайн</span></div>
+  <div style="display:flex;gap:6px;align-items:center" class="no-print">
+    <button class="btn-o btn-sm" onclick="manualSync()" title="Обновить из облака">🔄</button>
+    <button id="logoutBtn" class="btn-r btn-sm" style="display:none" onclick="logout()">Выйти</button>
+  </div>
+</header>
+
+<div class="wrap" id="app"></div>
+
+<button id="fbBtn" class="fb-btn no-print" style="display:none" onclick="openFb()">💬 Ошибки и идеи</button>
+
+<div id="fbModal" class="modal">
+  <div class="modal-box">
+    <h2>💬 Сообщить Создателю</h2>
+    <p style="font-size:13px;color:#64748b;margin-bottom:10px">Опишите ошибку или что нужно доработать в программе:</p>
+    <textarea id="fbText" rows="4" placeholder="Например: Не загружается фото с камеры или добавить прицеп..."></textarea>
+    <div class="grid2">
+      <button class="btn-o" onclick="closeFb()">Отмена</button>
+      <button class="btn-g" onclick="sendFb()">Отправить</button>
+    </div>
+  </div>
+</div>
+
+<div id="pwaModal" class="modal">
+  <div class="modal-box">
+    <h2>📲 Установка на телефон</h2>
+    <p style="font-size:14px;color:#334155;line-height:1.5;margin-bottom:12px">
+      Чтобы приложение открывалось с рабочего стола как обычная программа:<br><br>
+      <b>1. Яндекс Браузер / Chrome (Android):</b> нажмите <b>⋮ (три точки)</b> внизу или вверху экрана → выберите <b>«Добавить ярлык на телефон»</b> или <b>«Установить приложение»</b>.<br><br>
+      <b>2. iPhone (Safari):</b> нажмите кнопку <b>«Поделиться» (квадрат со стрелкой вверх)</b> → <b>«На экран «Домой»»</b>.
+    </p>
+    <button class="btn-p" onclick="document.getElementById('pwaModal').classList.remove('open')">Понятно</button>
+  </div>
+</div>
+
+<script>
+const SB_URL = "https://vfcggpawwjnhcypbxnpi.supabase.co";
+const SB_KEY = "sb_publishable_yD2IgQbg60GS4MFp4IM8dQ_hnlQ9HsX";
+const ADMIN_CODE = "KHAN-7788";
+const LS_KEY = "doruchet_v10_state";
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; });
+
+let state = { companies: [], feedbacks: [] };
+let session = JSON.parse(localStorage.getItem("doruchet_session") || "null");
+let activeTab = "objects";
+let showPass = false;
+let pauseSyncUntil = 0;
+
+document.addEventListener('input', () => { pauseSyncUntil = Date.now() + 20000; });
+document.addEventListener('focusin', e => { if(['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) pauseSyncUntil = Date.now() + 20000; });
+
+function todayStr(){ return new Date().toISOString().slice(0,10); }
+function nowTime(){ return new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}); }
+function addMonths(m){
+  const d = new Date(); d.setMonth(d.getMonth() + Number(m));
+  return d.toISOString().slice(0,10);
+}
+function gen4(usedSet){
+  let code;
+  do { code = String(Math.floor(1000 + Math.random() * 9000)); } while(usedSet.has(code));
+  usedSet.add(code);
+  return code;
+}
+function allUsedCodes(){
+  const s = new Set([ADMIN_CODE]);
+  (state.companies||[]).forEach(c => {
+    if(c.codes) Object.values(c.codes).forEach(v => s.add(String(v)));
+  });
+  return s;
+}
+function ensureCompanyStruct(c){
+  if(!c.codes) c.codes = { disp:"1001", mst:"1002", uch:"1003", kdm:"1004", sod:"1005" };
+  if(!c.vehicles) c.vehicles = [];
+  if(!c.objects) c.objects = [];
+  if(!c.activeObjId && c.objects.length) c.activeObjId = c.objects[0].id;
+  if(!c.kdm) c.kdm = { shift:"Сутки 24ч", openSig:null, closeSig:null, logs:[], staff:[] };
+  if(!c.sod) c.sod = { openSig:null, closeSig:null, logs:[], staff:[] };
+  c.objects.forEach(o => {
+    if(!o.trips) o.trips = [];
+    if(!o.staff) o.staff = [];
+    if(o.distance === undefined) o.distance = 15;
+  });
+  return c;
+}
+
+async function pullCloud(){
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/app_state?id=eq.main&select=data`, {
+      headers: { "apikey": SB_KEY, "Authorization": `Bearer ${SB_KEY}` },
+      cache: "no-store"
+    });
+    if(!res.ok) throw new Error();
+    const rows = await res.json();
+    if(rows && rows.length && rows[0].data){
+      state = rows[0].data;
+      if(!Array.isArray(state.companies)) state.companies = [];
+      if(!Array.isArray(state.feedbacks)) state.feedbacks = [];
+      state.companies.forEach(ensureCompanyStruct);
+      localStorage.setItem(LS_KEY, JSON.stringify(state));
+    }
+    setNet(true);
+    return true;
+  } catch(e){
+    const local = localStorage.getItem(LS_KEY);
+    if(local){ try{ state = JSON.parse(local); }catch(_){} }
+    setNet(false);
+    return false;
+  }
+}
+
+async function pushCloud(){
+  pauseSyncUntil = Date.now() + 8000;
+  localStorage.setItem(LS_KEY, JSON.stringify(state));
+  try {
+    const res = await fetch(`${SB_URL}/rest/v1/app_state`, {
+      method: "POST",
+      headers: {
+        "apikey": SB_KEY,
+        "Authorization": `Bearer ${SB_KEY}`,
+        "Content-Type": "application/json",
+        "Prefer": "resolution=merge-duplicates"
+      },
+      body: JSON.stringify({ id: "main", data: state, updated_at: new Date().toISOString() })
+    });
+    setNet(res.ok);
+  } catch(e){ setNet(false); }
+}
+
+function setNet(ok){
+  const b = document.getElementById("netBadge");
+  if(!b) return;
+  b.textContent = ok ? "☁️ Онлайн" : "📴 Офлайн";
+  b.className = ok ? "badge" : "badge off";
+}
+
+async function manualSync(){
+  pauseSyncUntil = 0;
+  await pullCloud();
+  render();
+}
+
+setInterval(async () => {
+  if(!session || Date.now() < pauseSyncUntil) return;
+  await pullCloud();
+  if(Date.now() >= pauseSyncUntil) render();
+}, 10000);
+
+async function tryLogin(){
+  const inp = document.getElementById("codeInput");
+  const code = (inp ? inp.value : "").trim().toUpperCase();
+  if(!code) return alert("Введите код доступа");
+  const btn = document.getElementById("loginBtn");
+  if(btn){ btn.disabled = true; btn.textContent = "⏳ Проверка..."; }
+  await pullCloud();
+  if(btn){ btn.disabled = false; btn.textContent = "Войти в программу"; }
+
+  if(code === ADMIN_CODE){
+    session = { role: "creator" };
+    localStorage.setItem("doruchet_session", JSON.stringify(session));
+    render();
+    return;
+  }
+  for(const c of state.companies){
+    ensureCompanyStruct(c);
+    const map = { disp:"disp", mst:"mst", uch:"uch", kdm:"kdm", sod:"sod" };
+    for(const [k, r] of Object.entries(map)){
+      if(String(c.codes[k]).toUpperCase() === code){
+        if(!c.active || c.expires < todayStr()){
+          return alert("Доступ для компании «" + c.name + "» приостановлен или истёк. Обратитесь к Создателю.");
+        }
+        session = { role: r, companyId: c.id };
+        localStorage.setItem("doruchet_session", JSON.stringify(session));
+        activeTab = (r === "kdm") ? "kdm" : (r === "sod") ? "sod" : "objects";
+        render();
+        return;
+      }
+    }
+  }
+  alert("Неверный код доступа. Проверьте цифры или обратитесь к диспетчеру.");
+}
+
+function logout(){
+  session = null;
+  localStorage.removeItem("doruchet_session");
+  render();
+}
+
+function installApp(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+  } else {
+    document.getElementById("pwaModal").classList.add("open");
+  }
+}
+
+function openFb(){ document.getElementById("fbModal").classList.add("open"); }
+function closeFb(){ document.getElementById("fbModal").classList.remove("open"); }
+async function sendFb(){
+  const txt = document.getElementById("fbText").value.trim();
+  if(!txt) return;
+  const comp = getComp();
+  state.feedbacks.unshift({
+    id: Date.now(),
+    company: comp ? comp.name : "Создатель",
+    role: session ? session.role : "гость",
+    text: txt,
+    time: todayStr() + " " + nowTime()
+  });
+  document.getElementById("fbText").value = "";
+  closeFb();
+  await pushCloud();
+  alert("Сообщение отправлено Создателю!");
+}
+
+function getComp(){
+  if(!session || !session.companyId) return null;
+  const c = state.companies.find(x => x.id === session.companyId);
+  return c ? ensureCompanyStruct(c) : null;
+}
+
+/* CREATOR ACTIONS */
+async function addCompany(){
+  const name = document.getElementById("newCompName").value.trim();
+  const months = document.getElementById("newCompMonths").value;
+  if(!name) return alert("Введите название компании");
+  const used = allUsedCodes();
+  const comp = ensureCompanyStruct({
+    id: "c_" + Date.now(),
+    name,
+    expires: addMonths(months),
+    active: true,
+    codes: {
+      disp: gen4(used),
+      mst: gen4(used),
+      uch: gen4(used),
+      kdm: gen4(used),
+      sod: gen4(used)
+    },
+    vehicles: [],
+    objects: []
+  });
+  state.companies.push(comp);
+  await pushCloud();
+  render();
+}
+
+async function regenDispCode(cid){
+  const c = state.companies.find(x => x.id === cid);
+  if(!c) return;
+  const used = allUsedCodes();
+  c.codes.disp = gen4(used);
+  await pushCloud();
+  render();
+}
+
+async function toggleComp(cid){
+  const c = state.companies.find(x => x.id === cid);
+  if(!c) return;
+  c.active = !c.active;
+  await pushCloud();
+  render();
+}
+
+async function setCompMonths(cid, m){
+  const c = state.companies.find(x => x.id === cid);
+  if(!c) return;
+  c.expires = addMonths(m);
+  c.active = true;
+  await pushCloud();
+  render();
+}
+
+async function delCompany(cid){
+  state.companies = state.companies.filter(x => x.id !== cid);
+  await pushCloud();
+  render();
+}
+
+async function delFeedback(fid){
+  state.feedbacks = state.feedbacks.filter(x => x.id !== fid);
+  await pushCloud();
+  render();
+}
+
+/* DISPATCHER & OBJECT ACTIONS */
+async function createObject(){
+  const c = getComp();
+  const name = document.getElementById("objNameInp").value.trim();
+  const dist = Number(document.getElementById("objDistInp").value) || 15;
+  if(!name) return alert("Введите название объекта");
+  const obj = {
+    id: "o_" + Date.now(),
+    name,
+    distance: dist,
+    openSig: null,
+    closeSig: null,
+    uchSubmitted: null,
+    trips: [],
+    staff: []
+  };
+  c.objects.push(obj);
+  c.activeObjId = obj.id;
+  await pushCloud();
+  render();
+}
+
+async function switchObj(oid){
+  const c = getComp();
+  c.activeObjId = oid;
+  await pushCloud();
+  render();
+}
+
+async function renameObj(){
+  const c = getComp();
+  const obj = c.objects.find(o => o.id === c.activeObjId);
+  if(!obj) return;
+  const val = document.getElementById("renameObjInp").value.trim();
+  if(!val) return;
+  obj.name = val;
+  await pushCloud();
+  render();
+}
+
+async function addVehicle(){
+  const c = getComp();
+  const plate = document.getElementById("vPlate").value.trim().toUpperCase();
+  const model = document.getElementById("vModel").value.trim();
+  const cat = document.getElementById("vCat").value;
+  const tons = Number(document.getElementById("vTons").value) || 25;
+  if(!plate) return alert("Введите госномер машины");
+  c.vehicles.push({ id: "v_" + Date.now(), plate, model: model || "Самосвал", cat, tons });
+  await pushCloud();
+  render();
+}
+
+async function delVehicle(vid){
+  const c = getComp();
+  c.vehicles = c.vehicles.filter(v => v.id !== vid);
+  await pushCloud();
+  render();
+}
+
+async function regenStaffCodes(){
+  const c = getComp();
+  const used = allUsedCodes();
+  c.codes.mst = gen4(used);
+  c.codes.uch = gen4(used);
+  c.codes.kdm = gen4(used);
+  c.codes.sod = gen4(used);
+  await pushCloud();
+  render();
+}
+
+/* TRIPS & SIGNATURES */
+async function addTrip(){
+  const c = getComp();
+  const obj = c.objects.find(o => o.id === c.activeObjId);
+  if(!obj) return alert("Сначала создайте объект");
+  const vid = document.getElementById("tripVeh").value;
+  const v = c.vehicles.find(x => x.id === vid);
+  if(!v) return alert("Выберите машину из списка");
+  const dist = Number(document.getElementById("tripDist").value) || obj.distance;
+  const fileInp = document.getElementById("tripPhoto");
+  let photoData = "";
+  if(fileInp && fileInp.files && fileInp.files[0]){
+    photoData = await compressImg(fileInp.files[0]);
+  }
+  obj.trips.unshift({
+    id: "t_" + Date.now(),
+    plate: v.plate,
+    model: v.model,
+    cat: v.cat,
+    tons: v.tons,
+    dist,
+    time: nowTime(),
+    by: session.role === "uch" ? "Учётчик" : (session.role === "mst" ? "Мастер" : "Диспетчер"),
+    photo: photoData
+  });
+  await pushCloud();
+  render();
+}
+
+function compressImg(file){
+  return new Promise(resolve => {
+    const r = new FileReader();
+    r.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const cvs = document.createElement("canvas");
+        const max = 480;
+        const sc = Math.min(1, max / Math.max(img.width, img.height));
+        cvs.width = img.width * sc; cvs.height = img.height * sc;
+        cvs.getContext("2d").drawImage(img, 0, 0, cvs.width, cvs.height);
+        resolve(cvs.toDataURL("image/jpeg", 0.6));
+      };
+      img.src = e.target.result;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+async function submitUch(){
+  const c = getComp();
+  const obj = c.objects.find(o => o.id === c.activeObjId);
+  if(!obj) return;
+  const fio = document.getElementById("uchFio").value.trim() || "Учётчик";
+  obj.uchSubmitted = { fio, time: nowTime() };
+  await pushCloud();
+  render();
+}
+
+/* STAFF TIMESHEET */
+async function addStaff(scope){
+  const c = getComp();
+  let target = scope === "kdm" ? c.kdm : (scope === "sod" ? c.sod : c.objects.find(o => o.id === c.activeObjId));
+  if(!target) return;
+  const fio = document.getElementById("stFio_" + scope).value.trim();
+  const pos = document.getElementById("stPos_" + scope).value;
+  if(!fio) return alert("Введите ФИО сотрудника");
+  const defH = scope === "kdm" ? 24 : 11;
+  target.staff.push({ id: "s_" + Date.now(), fio, pos, status: "На работе", hours: defH });
+  await pushCloud();
+  render();
+}
+
+async function updStaff(scope, sid, field, val){
+  const c = getComp();
+  let target = scope === "kdm" ? c.kdm : (scope === "sod" ? c.sod : c.objects.find(o => o.id === c.activeObjId));
+  if(!target) return;
+  const s = target.staff.find(x => x.id === sid);
+  if(!s) return;
+  if(field === "status"){
+    s.status = val;
+    s.hours = (val === "На работе") ? (scope === "kdm" ? 24 : 11) : 0;
+  } else if(field === "hours"){
+    s.hours = Number(val) || 0;
+  }
+  await pushCloud();
+  render();
+}
+
+async function delStaff(scope, sid){
+  const c = getComp();
+  let target = scope === "kdm" ? c.kdm : (scope === "sod" ? c.sod : c.objects.find(o => o.id === c.activeObjId));
+  if(!target) return;
+  target.staff = target.staff.filter(x => x.id !== sid);
+  await pushCloud();
+  render();
+}
+
+/* KDM & SOD LOGS */
+async function addKdmLog(){
+  const c = getComp();
+  const plate = document.getElementById("kdmPlate").value.trim().toUpperCase();
+  const km = Number(document.getElementById("kdmKm").value) || 0;
+  const pss = Number(document.getElementById("kdmPss").value) || 0;
+  const shift = document.getElementById("kdmShift").value;
+  if(!plate) return alert("Введите госномер КДМ");
+  c.kdm.logs.unshift({ id: Date.now(), plate, km, pss, shift, time: nowTime() });
+  await pushCloud();
+  render();
+}
+
+async function addSodLog(){
+  const c = getComp();
+  const work = document.getElementById("sodWork").value.trim();
+  const place = document.getElementById("sodPlace").value.trim();
+  if(!work) return alert("Опишите выполненную работу");
+  c.sod.logs.unshift({ id: Date.now(), work, place: place || "Участок дороги", time: nowTime() });
+  await pushCloud();
+  render();
+}
+
+/* SIGNATURE PAD */
+let sigBlank = true;
+function initSigCanvas(id){
+  const cvs = document.getElementById(id);
+  if(!cvs) return;
+  sigBlank = true;
+  const ctx = cvs.getContext("2d");
+  cvs.width = cvs.offsetWidth || 320;
+  cvs.height = 130;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#0f172a";
+  let draw = false;
+  const pos = e => {
+    const r = cvs.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x: t.clientX - r.left, y: t.clientY - r.top };
+  };
+  cvs.onmousedown = e => { draw = true; sigBlank = false; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  cvs.onmousemove = e => { if(!draw) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  cvs.onmouseup = () => draw = false;
+  cvs.ontouchstart = e => { e.preventDefault(); draw = true; sigBlank = false; const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y); };
+  cvs.ontouchmove = e => { e.preventDefault(); if(!draw) return; const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  cvs.ontouchend = () => draw = false;
+}
+
+async function saveSig(scope, kind){
+  const fio = document.getElementById("sigFio").value.trim();
+  if(!fio) return alert("Введите ваше ФИО");
+  if(sigBlank) return alert("Поставьте подпись пальцем или мышкой в рамке");
+  const cvs = document.getElementById("sigCanvas");
+  const dataUrl = cvs.toDataURL("image/png");
+  const c = getComp();
+  let target = scope === "kdm" ? c.kdm : (scope === "sod" ? c.sod : c.objects.find(o => o.id === c.activeObjId));
+  if(!target) return;
+  const payload = { fio, time: nowTime(), img: dataUrl };
+  if(kind === "open") target.openSig = payload;
+  else target.closeSig = payload;
+  await pushCloud();
+  render();
+}
+
+/* EXCEL EXPORT */
+function exportExcel(){
+  const c = getComp();
+  const obj = c.objects.find(o => o.id === c.activeObjId);
+  let html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="UTF-8"></head><body>`;
+  html += `<h2>Сводка: ${c.name} — ${obj ? obj.name : ""} (${todayStr()})</h2>`;
+  if(obj){
+    html += `<h3>1. Самосвалы и рейсы</h3><table border="1"><tr><th>Госномер</th><th>Марка</th><th>Категория</th><th>Тоннаж</th><th>Пробег (км)</th><th>Время</th></tr>`;
+    obj.trips.forEach(t => {
+      html += `<tr><td>${t.plate}</td><td>${t.model}</td><td>${t.cat}</td><td>${t.tons}</td><td>${t.dist}</td><td>${t.time}</td></tr>`;
+    });
+    html += `</table><h3>2. Табель объекта</h3><table border="1"><tr><th>ФИО</th><th>Должность / Техника</th><th>Статус</th><th>Часы</th></tr>`;
+    obj.staff.forEach(s => {
+      html += `<tr><td>${s.fio}</td><td>${s.pos}</td><td>${s.status}</td><td>${s.hours}</td></tr>`;
+    });
+    html += `</table>`;
+  }
+  html += `<h3>3. Служба КДМ (24ч)</h3><table border="1"><tr><th>Госномер</th><th>Смена</th><th>Пробег</th><th>ПСС (т)</th></tr>`;
+  c.kdm.logs.forEach(l => { html += `<tr><td>${l.plate}</td><td>${l.shift}</td><td>${l.km}</td><td>${l.pss}</td></tr>`; });
+  html += `</table></body></html>`;
+  const blob = new Blob([html], { type: "application/vnd.ms-excel" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `Svodka_${todayStr()}.xls`;
+  a.click();
+}
+
+/* RENDER VIEWS */
+function render(){
+  const app = document.getElementById("app");
+  const logoutBtn = document.getElementById("logoutBtn");
+  const fbBtn = document.getElementById("fbBtn");
+
+  if(!session){
+    logoutBtn.style.display = "none";
+    fbBtn.style.display = "none";
+    app.innerHTML = `
+      <div class="card" style="max-width:420px;margin:28px auto;text-align:center">
+        <div style="font-size:42px;margin-bottom:6px">🚛</div>
+        <h2 style="justify-content:center;font-size:21px">Вход в ДорУчёт PRO</h2>
+        <p style="font-size:13px;color:#64748b;margin-bottom:16px">Введите ваш персональный код доступа</p>
+        <div class="pass-wrap">
+          <input id="codeInput" type="${showPass?'text':'password'}" placeholder="••••" onkeydown="if(event.key==='Enter')tryLogin()">
+          <button type="button" class="eye-btn" onclick="showPass=!showPass;render()">${showPass?'🙈':'👁️'}</button>
+        </div>
+        <button id="loginBtn" class="btn-p" onclick="tryLogin()">Войти в программу</button>
+        <div style="margin-top:14px;padding-top:14px;border-top:1px solid #e2e8f0">
+          <button class="btn-g" style="width:100%" onclick="installApp()">📲 Установить приложение на экран</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  logoutBtn.style.display = "inline-flex";
+  fbBtn.style.display = session.role === "creator" ? "none" : "inline-flex";
+
+  if(session.role === "creator"){
+    renderCreator(app);
+    return;
+  }
+
+  const c = getComp();
+  if(!c){ logout(); return; }
+
+  /* CHECK MASTER SIGNATURE GATE */
+  if(session.role === "mst" || session.role === "kdm" || session.role === "sod"){
+    const scope = session.role;
+    const obj = c.objects.find(o => o.id === c.activeObjId);
+    const target = scope === "kdm" ? c.kdm : (scope === "sod" ? c.sod : obj);
+    if(scope === "mst" && !obj){
+      app.innerHTML = `<div class="card"><h2>👷 Мастер участка</h2><div class="empty-hint">Диспетчер ещё не создал ни одного объекта для вашей компании. Попросите диспетчера добавить объект в своём кабинете.</div></div>`;
+      return;
+    }
+    if(target && !target.openSig){
+      const title = scope === "kdm" ? "Мастер КДМ (24ч)" : (scope === "sod" ? "Мастер содержания" : `Мастер участка (${obj.name})`);
+      app.innerHTML = `
+        <div class="card" style="max-width:480px;margin:16px auto">
+          <h2>✍️ Открытие смены — ${title}</h2>
+          <p style="font-size:13px;color:#64748b;margin-bottom:10px">Доступ к журналу и табелю откроется после вашей электронной подписи о приёме смены:</p>
+          <input id="sigFio" placeholder="Например: Иванов Сергей Петрович">
+          <canvas id="sigCanvas" class="sig"></canvas>
+          <div class="grid2" style="margin-top:10px">
+            <button class="btn-o" onclick="initSigCanvas('sigCanvas')">Очистить</button>
+            <button class="btn-g" onclick="saveSig('${scope}','open')">Подписать и открыть смену</button>
+          </div>
+        </div>`;
+      setTimeout(() => initSigCanvas("sigCanvas"), 30);
+      return;
+    }
+  }
+
+  renderWorkspace(app, c);
+}
+
+function renderCreator(app){
+  const list = state.companies || [];
+  let rows = "";
+  if(!list.length){
+    rows = `<div class="empty-hint">Пока не добавлено ни одной компании. Введите название выше и нажмите «+ Добавить компанию» — система сама сгенерирует 4-значный код для диспетчера.</div>`;
+  } else {
+    rows = `<table><tr><th>Компания</th><th>Код Диспетчера</th><th>Срок</th><th>Действия</th></tr>`;
+    list.forEach(c => {
+      ensureCompanyStruct(c);
+      rows += `<tr>
+        <td><b>${c.name}</b><br><span style="font-size:11px;color:#64748b">до ${c.expires}</span></td>
+        <td><span class="code-pill">${c.codes.disp}</span> <button class="btn-o btn-sm" onclick="regenDispCode('${c.id}')" title="Сменить код">🔄</button></td>
+        <td>
+          <select style="margin:0;padding:5px;font-size:12px" onchange="setCompMonths('${c.id}', this.value)">
+            ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option value="${m}" ${m===6?'selected':''}>${m} мес.</option>`).join('')}
+          </select>
+        </td>
+        <td style="white-space:nowrap">
+          <button class="${c.active?'btn-g':'btn-o'} btn-sm" onclick="toggleComp('${c.id}')">${c.active?'Активна':'Стоп'}</button>
+          <button class="btn-r btn-sm" onclick="delCompany('${c.id}')">🗑️</button>
+        </td>
+      </tr>`;
+    });
+    rows += `</table>`;
+  }
+
+  let fbs = "";
+  if(!state.feedbacks || !state.feedbacks.length){
+    fbs = `<div class="empty-hint">Пример: «Не загружается фото» или «Добавить прицеп» — сюда будут приходить сообщения от пользователей.</div>`;
+  } else {
+    state.feedbacks.forEach(f => {
+      fbs += `<div style="border-bottom:1px solid #e2e8f0;padding:8px 0;display:flex;justify-content:space-between;gap:8px">
+        <div><b>${f.company}</b> (${f.role}) <span style="font-size:11px;color:#64748b">${f.time}</span><p style="font-size:13px;margin-top:4px">${f.text}</p></div>
+        <button class="btn-r btn-sm" onclick="delFeedback(${f.id})">✕</button>
+      </div>`;
+    });
+  }
+
+  app.innerHTML = `
+    <div class="card">
+      <h2>👑 Панель Создателя</h2>
+      <div class="grid3">
+        <input id="newCompName" placeholder="Например: ООО ДорСтрой-Сервис" style="margin:0" onkeydown="if(event.key==='Enter')addCompany()">
+        <select id="newCompMonths" style="margin:0">
+          ${[1,2,3,4,5,6,7,8,9,10,11,12].map(m=>`<option value="${m}" ${m===6?'selected':''}>Бесплатно: ${m} мес.</option>`).join('')}
+        </select>
+        <button class="btn-g" onclick="addCompany()">+ Добавить компанию</button>
+      </div>
+      ${rows}
+    </div>
+    <div class="card">
+      <h2>💬 Сообщения об ошибках (${(state.feedbacks||[]).length})</h2>
+      ${fbs}
+    </div>`;
+}
+
+function renderWorkspace(app, c){
+  const r = session.role;
+  const obj = c.objects.find(o => o.id === c.activeObjId);
+
+  let tabsHtml = `<div class="tabs no-print">`;
+  if(r === "disp"){
+    tabsHtml += `<button class="tab ${activeTab==='objects'?'active':''}" onclick="activeTab='objects';render()">🚛 Объекты и Самосвалы</button>`;
+    tabsHtml += `<button class="tab ${activeTab==='kdm'?'active':''}" onclick="activeTab='kdm';render()">❄️ Служба КДМ (24ч)</button>`;
+    tabsHtml += `<button class="tab ${activeTab==='sod'?'active':''}" onclick="activeTab='sod';render()">🧹 Бригада содержания</button>`;
+    tabsHtml += `<button class="tab ${activeTab==='fleet'?'active':''}" onclick="activeTab='fleet';render()">⚙️ База техники и коды</button>`;
+  } else if(r === "mst" || r === "uch"){
+    tabsHtml += `<button class="tab active">🚛 Объект: ${obj ? obj.name : 'Не выбран'}</button>`;
+  } else if(r === "kdm"){
+    tabsHtml += `<button class="tab active">❄️ Служба КДМ (Круглосуточно 24ч)</button>`;
+  } else if(r === "sod"){
+    tabsHtml += `<button class="tab active">🧹 Бригада содержания дорог</button>`;
+  }
+  tabsHtml += `</div>`;
+
+  let body = "";
+  if(activeTab === "fleet" && r === "disp") body = renderFleetTab(c);
+  else if(activeTab === "kdm" || r === "kdm") body = renderKdmTab(c, r);
+  else if(activeTab === "sod" || r === "sod") body = renderSodTab(c, r);
+  else body = renderObjectsTab(c, obj, r);
+
+  app.innerHTML = `<div style="font-size:12px;color:#64748b;margin-bottom:8px;font-weight:700">🏢 ${c.name} • Роль: ${roleTitle(r)}</div>` + tabsHtml + body;
+  if(document.getElementById("sigCanvas")) setTimeout(() => initSigCanvas("sigCanvas"), 30);
+}
+
+function roleTitle(r){
+  return { disp:"Диспетчер", mst:"Мастер участка", uch:"Учётчик", kdm:"Мастер КДМ", sod:"Мастер содержания" }[r] || r;
+}
+
+function renderFleetTab(c){
+  let vRows = "";
+  if(!c.vehicles.length){
+    vRows = `<div class="empty-hint">Пример: А123ВС 116 | КамАЗ-6520 | 25 т — добавьте свои машины выше, чтобы они появились в списке у учётчика.</div>`;
+  } else {
+    vRows = `<table><tr><th>Госномер</th><th>Марка</th><th>Категория</th><th>Тоннаж</th><th></th></tr>`;
+    c.vehicles.forEach(v => {
+      vRows += `<tr><td><b>${v.plate}</b></td><td>${v.model}</td><td>${v.cat}</td><td>${v.tons} т</td><td><button class="btn-r btn-sm" onclick="delVehicle('${v.id}')">✕</button></td></tr>`;
+    });
+    vRows += `</table>`;
+  }
+
+  return `
+    <div class="card">
+      <h2>🔑 4-значные коды доступа для ваших сотрудников</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:10px">Передайте каждому сотруднику ссылку на приложение и его личный код:</p>
+      <div class="grid2">
+        <div class="stat"><span>👷 Мастер участка</span><b class="code-pill">${c.codes.mst}</b></div>
+        <div class="stat"><span>📋 Учётчик на объекте</span><b class="code-pill">${c.codes.uch}</b></div>
+        <div class="stat"><span>❄️ Мастер КДМ (24ч)</span><b class="code-pill">${c.codes.kdm}</b></div>
+        <div class="stat"><span>🧹 Мастер содержания</span><b class="code-pill">${c.codes.sod}</b></div>
+      </div>
+      <button class="btn-o btn-sm" style="margin-top:10px" onclick="regenStaffCodes()">🔄 Сгенерировать новые коды сотрудникам</button>
+    </div>
+    <div class="card">
+      <h2>🚚 Постоянная база самосвалов</h2>
+      <div class="grid2">
+        <input id="vPlate" placeholder="Например: А123ВС 116">
+        <input id="vModel" placeholder="Например: КамАЗ-6520 или Shacman">
+        <select id="vCat">
+          <option value="25-тонник">25-тонник (дорожный)</option>
+          <option value="40-тонник">40-тонник (большегруз)</option>
+          <option value="Карьерный">Карьерный самосвал</option>
+        </select>
+        <input id="vTons" type="number" placeholder="Тоннаж (например: 25)">
+      </div>
+      <button class="btn-g" onclick="addVehicle()">+ Добавить машину в базу</button>
+      ${vRows}
+    </div>`;
+}
+
+function renderObjectsTab(c, obj, r){
+  let objBar = "";
+  if(r === "disp"){
+    objBar = `<div class="card no-print">
+      <h2>📍 Управление объектами</h2>
+      <div class="grid3">
+        <input id="objNameInp" placeholder="Например: Объект № 1 (Трасса М-7)" style="margin:0">
+        <input id="objDistInp" type="number" placeholder="Плечо возки, км (15)" style="margin:0">
+        <button class="btn-g" onclick="createObject()">+ Создать объект</button>
+      </div>`;
+    if(c.objects.length){
+      objBar += `<div class="grid2" style="margin-top:10px">
+        <select style="margin:0" onchange="switchObj(this.value)">
+          ${c.objects.map(o=>`<option value="${o.id}" ${o.id===c.activeObjId?'selected':''}>${o.name} (${o.distance} км)</option>`).join('')}
+        </select>
+        <div style="display:flex;gap:6px">
+          <input id="renameObjInp" placeholder="Новое название объекта" style="margin:0">
+          <button class="btn-o btn-sm" onclick="renameObj()">✏️ Переименовать</button>
+        </div>
+      </div>`;
+    }
+    objBar += `</div>`;
+  }
+
+  if(!obj){
+    return objBar + `<div class="card"><div class="empty-hint">Пока не создано ни одного объекта. Введите название первого объекта выше (например: «Объект № 1 — Участок дороги») и нажмите «+ Создать объект».</div></div>`;
+  }
+
+  const closed = !!obj.closeSig;
+  const stHtml = `
+    <div class="status-bar">
+      <div class="st-box ${obj.openSig?'ok':'wait'}">${obj.openSig ? `✅ Мастер открыл: <b>${obj.openSig.fio}</b> (${obj.openSig.time})` : '⏳ Ожидает подписи мастера'}</div>
+      <div class="st-box ${obj.uchSubmitted?'ok':'wait'}">${obj.uchSubmitted ? `📩 Сводка сдана: <b>${obj.uchSubmitted.fio}</b> (${obj.uchSubmitted.time})` : '⏳ Сводка учётчиком ещё не сдана'}</div>
+      <div class="st-box ${obj.closeSig?'ok':'wait'}">${obj.closeSig ? `🔒 Смена закрыта: <b>${obj.closeSig.fio}</b> (${obj.closeSig.time})` : '🔓 Смена открыта'}</div>
+    </div>`;
+
+  let addTripForm = "";
+  if(!closed || r === "disp"){
+    addTripForm = `<div class="card no-print">
+      <h3>➕ Отметить рейс самосвала</h3>
+      ${!c.vehicles.length ? `<div class="empty-hint">Список машин пуст. Диспетчер должен добавить госномера во вкладке «⚙️ База техники и коды».</div>` : `
+      <div class="grid3">
+        <select id="tripVeh" style="margin:0">
+          ${c.vehicles.map(v=>`<option value="${v.id}">${v.plate} — ${v.model} (${v.tons} т)</option>`).join('')}
+        </select>
+        <input id="tripDist" type="number" value="${obj.distance}" placeholder="Плечо, км" style="margin:0">
+        <input id="tripPhoto" type="file" accept="image/*" capture="environment" style="margin:0;font-size:12px">
+      </div>
+      <button class="btn-p" style="margin-top:8px" onclick="addTrip()">✅ Записать рейс</button>`}
+    </div>`;
+  }
+
+  let totTons = 0, totKm = 0;
+  obj.trips.forEach(t => { totTons += Number(t.tons); totKm += Number(t.dist); });
+
+  let tripTable = !obj.trips.length
+    ? `<div class="empty-hint">Пример: А123ВС 116 | КамАЗ-6520 | 25 т | 15 км — здесь появятся рейсы за смену.</div>`
+    : `<table><tr><th>Машина</th><th>Категория</th><th>Тонн</th><th>Км</th><th>Время / Фото</th></tr>
+      ${obj.trips.map(t=>`<tr><td><b>${t.plate}</b><br><span style="font-size:11px;color:#64748b">${t.model}</span></td><td>${t.cat}</td><td>${t.tons}</td><td>${t.dist}</td><td>${t.time} (${t.by})${t.photo?`<br><img src="${t.photo}" style="height:36px;border-radius:4px;margin-top:3px">`:''}</td></tr>`).join('')}
+    </table>`;
+
+  let uchAction = "";
+  if(r === "uch" && !obj.uchSubmitted){
+    uchAction = `<div class="card no-print">
+      <h3>📩 Завершение работы учётчика</h3>
+      <div class="grid2">
+        <input id="uchFio" placeholder="Ваше ФИО (например: Петров А.И.)" style="margin:0">
+        <button class="btn-g" onclick="submitUch()">📩 Сдать сводку за смену</button>
+      </div>
+    </div>`;
+  }
+
+  let closeAction = "";
+  if(r === "mst" && !closed){
+    closeAction = `<div class="card no-print">
+      <h3>🔒 Закрытие смены Мастером</h3>
+      <input id="sigFio" value="${obj.openSig?obj.openSig.fio:''}" placeholder="ФИО Мастера">
+      <canvas id="sigCanvas" class="sig"></canvas>
+      <div class="grid2" style="margin-top:8px">
+        <button class="btn-o" onclick="initSigCanvas('sigCanvas')">Очистить</button>
+        <button class="btn-r" onclick="saveSig('mst','close')">Подписать и ЗАКРЫТЬ смену</button>
+      </div>
+    </div>`;
+  }
+
+  let dispExport = "";
+  if(r === "disp"){
+    dispExport = `<div class="grid2 no-print" style="margin-bottom:12px">
+      <button class="btn-o" onclick="window.print()">🖨️ Печать сводки</button>
+      <button class="btn-g" onclick="exportExcel()">📊 Выгрузить в Excel (.xls)</button>
+    </div>`;
+  }
+
+  return objBar + `<div class="card">
+    <h2>📊 Сводка: ${obj.name} (${todayStr()})</h2>
+    ${stHtml}
+    ${dispExport}
+    <div class="grid3" style="margin-bottom:10px">
+      <div class="stat"><b>${obj.trips.length}</b><span>Всего рейсов</span></div>
+      <div class="stat"><b>${totTons} т</b><span>Перевезено груза</span></div>
+      <div class="stat"><b>${totKm} км</b><span>Общий пробег</span></div>
+    </div>
+    ${tripTable}
+  </div>` + addTripForm + renderStaffBlock("obj", obj.staff, r === "disp" || !closed) + uchAction + closeAction;
+}
+
+function renderStaffBlock(scope, staffList, canEdit){
+  const positions = scope === "kdm"
+    ? ["Водитель КДМ", "Механизатор", "Мастер КДМ"]
+    : (scope === "sod"
+      ? ["Дорожный рабочий", "Водитель бригады", "Мастер содержания"]
+      : ["Водитель самосвала", "Экскаваторщик (Экскаватор)", "Водитель вахты (Вахта)", "Машинист погрузчика", "Тракторист", "Дорожный рабочий", "Мастер участка"]);
+
+  let form = "";
+  if(canEdit){
+    form = `<div class="grid3 no-print" style="margin-bottom:8px">
+      <input id="stFio_${scope}" placeholder="Например: Сидоров Алексей" style="margin:0">
+      <select id="stPos_${scope}" style="margin:0">${positions.map(p=>`<option>${p}</option>`).join('')}</select>
+      <button class="btn-g" onclick="addStaff('${scope}')">+ В табель</button>
+    </div>`;
+  }
+
+  let rows = !staffList.length
+    ? `<div class="empty-hint">Пример: Сидоров Алексей | Водитель самосвала | На работе | 11 ч — добавьте сотрудников в постоянный табель.</div>`
+    : `<table><tr><th>Сотрудник / Техника</th><th>Явка</th><th>Часы</th>${canEdit?'<th></th>':''}</tr>
+      ${staffList.map(s=>`<tr>
+        <td><b>${s.fio}</b><br><span style="font-size:11px;color:#64748b">${s.pos}</span></td>
+        <td>
+          <select style="margin:0;padding:5px;font-size:12px" ${canEdit?'':'disabled'} onchange="updStaff('${scope}','${s.id}','status',this.value)">
+            ${["На работе","Не выходил","Админ. отпуск","Больничный","Выходной"].map(st=>`<option ${s.status===st?'selected':''}>${st}</option>`).join('')}
+          </select>
+        </td>
+        <td><input type="number" value="${s.hours}" style="width:60px;margin:0;padding:5px" ${canEdit?'':'disabled'} onchange="updStaff('${scope}','${s.id}','hours',this.value)"></td>
+        ${canEdit?`<td><button class="btn-r btn-sm" onclick="delStaff('${scope}','${s.id}')">✕</button></td>`:''}
+      </tr>`).join('')}
+    </table>`;
+
+  return `<div class="card"><h3>📋 Постоянный табель выхода на смену</h3>${form}${rows}</div>`;
+}
+
+function renderKdmTab(c, r){
+  const closed = !!c.kdm.closeSig;
+  const canEdit = r === "disp" || !closed;
+  let form = "";
+  if(canEdit){
+    form = `<div class="grid2 no-print" style="margin-bottom:8px">
+      <input id="kdmPlate" placeholder="Госномер КДМ (напр. К456МН 116)" style="margin:0">
+      <select id="kdmShift" style="margin:0"><option>Сутки (24 часа)</option><option>Дневная смена</option><option>Ночная смена</option></select>
+      <input id="kdmKm" type="number" placeholder="Пробег за смену, км" style="margin:0">
+      <input id="kdmPss" type="number" placeholder="Расход ПСС / реагента, т" style="margin:0">
+    </div>
+    <button class="btn-p no-print" onclick="addKdmLog()">+ Добавить запись КДМ</button>`;
+  }
+
+  let rows = !c.kdm.logs.length
+    ? `<div class="empty-hint">Пример: К456МН 116 | Сутки (24 часа) | Пробег 180 км | ПСС 12 т — добавьте отчёт о работе КДМ.</div>`
+    : `<table><tr><th>КДМ</th><th>Смена</th><th>Пробег</th><th>ПСС</th><th>Время</th></tr>
+      ${c.kdm.logs.map(l=>`<tr><td><b>${l.plate}</b></td><td>${l.shift}</td><td>${l.km} км</td><td>${l.pss} т</td><td>${l.time}</td></tr>`).join('')}
+    </table>`;
+
+  let closeBox = "";
+  if(r === "kdm" && !closed){
+    closeBox = `<div class="card no-print">
+      <h3>🔒 Закрытие смены Мастером КДМ</h3>
+      <input id="sigFio" value="${c.kdm.openSig?c.kdm.openSig.fio:''}" placeholder="ФИО Мастера КДМ">
+      <canvas id="sigCanvas" class="sig"></canvas>
+      <div class="grid2" style="margin-top:8px">
+        <button class="btn-o" onclick="initSigCanvas('sigCanvas')">Очистить</button>
+        <button class="btn-r" onclick="saveSig('kdm','close')">Подписать и ЗАКРЫТЬ смену КДМ</button>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="card"><h2>❄️ Служба КДМ (Круглосуточно)</h2>${form}${rows}</div>` + renderStaffBlock("kdm", c.kdm.staff, canEdit) + closeBox;
+}
+
+function renderSodTab(c, r){
+  const closed = !!c.sod.closeSig;
+  const canEdit = r === "disp" || !closed;
+  let form = "";
+  if(canEdit){
+    form = `<div class="grid2 no-print" style="margin-bottom:8px">
+      <input id="sodPlace" placeholder="Участок / км трассы / остановка" style="margin:0">
+      <input id="sodWork" placeholder="Вид работ (уборка мусора, знаки, мост)" style="margin:0">
+    </div>
+    <button class="btn-p no-print" onclick="addSodLog()">+ Записать выполненную работу</button>`;
+  }
+
+  let rows = !c.sod.logs.length
+    ? `<div class="empty-hint">Пример: км 45–52 | Уборка мусора на 4 остановках и очистка дорожных знаков.</div>`
+    : `<table><tr><th>Место</th><th>Выполненные работы</th><th>Время</th></tr>
+      ${c.sod.logs.map(l=>`<tr><td><b>${l.place}</b></td><td>${l.work}</td><td>${l.time}</td></tr>`).join('')}
+    </table>`;
+
+  let closeBox = "";
+  if(r === "sod" && !closed){
+    closeBox = `<div class="card no-print">
+      <h3>🔒 Закрытие смены Мастером содержания</h3>
+      <input id="sigFio" value="${c.sod.openSig?c.sod.openSig.fio:''}" placeholder="ФИО Мастера содержания">
+      <canvas id="sigCanvas" class="sig"></canvas>
+      <div class="grid2" style="margin-top:8px">
+        <button class="btn-o" onclick="initSigCanvas('sigCanvas')">Очистить</button>
+        <button class="btn-r" onclick="saveSig('sod','close')">Подписать и ЗАКРЫТЬ смену</button>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="card"><h2>🧹 Бригада содержания дорог</h2>${form}${rows}</div>` + renderStaffBlock("sod", c.sod.staff, canEdit) + closeBox;
+}
+
+pullCloud().then(() => render());
+</script>
+</body>
+</html>

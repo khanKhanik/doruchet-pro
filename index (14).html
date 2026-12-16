@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-512.png">
+<title>ДорУчёт PRO</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--inp:#0f172a;--brd:#334155;--txt:#f8fafc;--mut:#94a3b8;--acc:#f59e0b;--ok:#10b981;--err:#ef4444;--blu:#3b82f6}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+body{background:var(--bg);color:var(--txt);padding:12px;max-width:960px;margin:0 auto;padding-bottom:60px}
+.card{background:var(--card);border:1px solid var(--brd);border-radius:14px;padding:14px;margin-bottom:12px}
+h1,h2,h3{font-weight:700;margin-bottom:8px}
+h1{font-size:1.25rem;display:flex;align-items:center;justify-content:space-between}
+h2{font-size:1.05rem;color:var(--acc)}
+h3{font-size:.92rem;color:var(--mut)}
+input,select,textarea{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--brd);background:var(--inp);color:var(--txt);font-size:.95rem;margin-bottom:8px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+button{padding:10px 14px;border-radius:10px;border:none;font-weight:600;font-size:.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+button:active{transform:scale(.98)}
+.btn-p{background:var(--acc);color:#000;width:100%}
+.btn-ok{background:var(--ok);color:#fff}
+.btn-err{background:var(--err);color:#fff}
+.btn-blu{background:var(--blu);color:#fff}
+.btn-sec{background:var(--brd);color:var(--txt)}
+.btn-sm{padding:6px 10px;font-size:.8rem;border-radius:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:110px}
+.badge{display:inline-block;padding:3px 8px;border-radius:6px;font-size:.75rem;font-weight:700;background:var(--brd);color:var(--acc)}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.tab{background:var(--card);border:1px solid var(--brd);color:var(--mut);white-space:nowrap;flex:1}
+.tab.active{background:var(--acc);color:#000;border-color:var(--acc)}
+.item{background:var(--inp);border:1px solid var(--brd);border-radius:10px;padding:10px;margin-bottom:8px}
+.item-hdr{display:flex;justify-content:space-between;align-items:center;font-weight:700;margin-bottom:4px;gap:8px}
+.mut{color:var(--mut);font-size:.82rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:var(--inp);padding:10px;border-radius:10px;border:1px solid var(--brd);text-align:center}
+.stat b{display:block;font-size:1.15rem;color:var(--acc)}
+.status-bar{background:var(--inp);border:1px solid var(--brd);border-radius:10px;padding:8px 12px;margin-top:8px;display:flex;justify-content:space-between;align-items:center;font-size:.82rem;gap:8px}
+.hide{display:none!important}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:#334155;color:#fff;padding:10px 18px;border-radius:20px;font-size:.85rem;z-index:999}
+@media print{
+  body{background:#fff;color:#000;padding:0;max-width:100%}
+  .no-print,.tabs,button,input,select,textarea{display:none!important}
+  .card,.item{background:#fff;border:1px solid #ccc;color:#000;break-inside:avoid}
+  h2,h3,.badge{color:#000}
+  body.print-extra .card:not(.extra-print-zone){display:none!important}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast" class="toast hide"></div>
+
+<script>
+const SUPABASE_PROJECT_URL = "https://vfcggpawwjnhcypbxnpi.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_yD2IgQbg60GS4MFp4IM8dQ_hnlQ9HsX";
+const SB_API = SUPABASE_PROJECT_URL + "/rest/v1/app_state";
+const SB_HDR = {
+  "apikey": SUPABASE_ANON_KEY,
+  "Authorization": "Bearer " + SUPABASE_ANON_KEY,
+  "Content-Type": "application/json"
+};
+
+let DB = { codes: [], freeUsers: [], companies: {}, bugs: [] };
+let SESSION = null;
+try { SESSION = JSON.parse(localStorage.getItem("du_session") || "null"); } catch (e) { SESSION = null; }
+let TAB = "main";
+let CLOUD_STATUS = "⏳ Подключение к облаку...";
+
+function toast(msg) {
+  const el = document.getElementById("toast");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove("hide");
+  setTimeout(() => el.classList.add("hide"), 3000);
+}
+
+async function pullDB() {
+  try {
+    const r = await fetch(SB_API + "?id=eq.main&select=data", {
+      method: "GET",
+      headers: SB_HDR,
+      cache: "no-store"
+    });
+    if (!r.ok) {
+      CLOUD_STATUS = "❌ Ошибка чтения Supabase (" + r.status + ")";
+      throw new Error(CLOUD_STATUS);
+    }
+    const rows = await r.json();
+    if (rows && rows[0] && rows[0].data) {
+      DB = Object.assign({ codes: [], freeUsers: [], companies: {}, bugs: [] }, rows[0].data);
+      localStorage.setItem("du_db_cache", JSON.stringify(DB));
+      CLOUD_STATUS = "✅ Облако подключено (кодов: " + (DB.codes ? DB.codes.length : 0) + ")";
+      return true;
+    } else {
+      CLOUD_STATUS = "⚠️ Строка main пуста — создаём...";
+      await pushDB();
+      return true;
+    }
+  } catch (e) {
+    if (!CLOUD_STATUS.startsWith("❌")) CLOUD_STATUS = "❌ Нет связи с облаком";
+    try {
+      const c = localStorage.getItem("du_db_cache");
+      if (c) DB = JSON.parse(c);
+    } catch (err) {}
+    return false;
+  }
+}
+
+async function pushDB() {
+  try { localStorage.setItem("du_db_cache", JSON.stringify(DB)); } catch (e) {}
+  try {
+    const res = await fetch(SB_API, {
+      method: "POST",
+      headers: Object.assign({}, SB_HDR, { "Prefer": "resolution=merge-duplicates,return=minimal" }),
+      body: JSON.stringify({ id: "main", data: DB, updated_at: new Date().toISOString() })
+    });
+    if (!res.ok) {
+      CLOUD_STATUS = "❌ Ошибка записи Supabase (" + res.status + ")";
+      toast(CLOUD_STATUS);
+      return false;
+    }
+    CLOUD_STATUS = "✅ Облако подключено (кодов: " + (DB.codes ? DB.codes.length : 0) + ")";
+    return true;
+  } catch (e) {
+    CLOUD_STATUS = "❌ Сбой сети при сохранении";
+    toast(CLOUD_STATUS);
+    return false;
+  }
+}
+
+function getComp(cid) {
+  if (!DB.companies[cid]) {
+    DB.companies[cid] = {
+      objects: [{ id: "obj1", name: "Основной объект", dist: 15 }],
+      fleet: [
+        { plate: "А111АА116", type: "25т", weight: 25, objId: "ALL" },
+        { plate: "В222ВВ116", type: "40т", weight: 40, objId: "ALL" }
+      ],
+      trips: [], kdm: [], maint: [], extra: [], timesheet: [], shifts: [], summaries: []
+    };
+  }
+  const c = DB.companies[cid];
+  ["objects","fleet","trips","kdm","maint","extra","timesheet","shifts","summaries"].forEach(k => {
+    if (!Array.isArray(c[k])) c[k] = [];
+  });
+  return c;
+}
+
+const today = () => new Date().toISOString().slice(0, 10);
+const nowTime = () => new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+async function loginCode() {
+  const inp = document.getElementById("inpCode");
+  const raw = inp ? inp.value.trim().toUpperCase() : "";
+  if (!raw) return toast("Введите код доступа");
+  toast("Загрузка данных из облака...");
+  await pullDB();
+  render();
+  if (raw === "KHAN-7788") {
+    SESSION = { role: "creator", name: "Создатель", cid: "ADMIN" };
+    localStorage.setItem("du_session", JSON.stringify(SESSION));
+    TAB = "codes";
+    return render();
+  }
+  const f = (DB.codes || []).find(x => String(x.code).trim().toUpperCase() === raw);
+  if (!f) return toast("❌ Код не найден в облаке! (" + CLOUD_STATUS + ")");
+  if (f.paused) return toast("Доступ приостановлен");
+  if (f.expires && f.expires < today()) return toast("Срок кода истёк: " + f.expires);
+  SESSION = { role: f.role, name: f.name || f.role, cid: f.cid, code: f.code };
+  localStorage.setItem("du_session", JSON.stringify(SESSION));
+  TAB = (f.role === "Диспетчер") ? "fleet" : "main";
+  render();
+}
+
+async function loginFree() {
+  const name = document.getElementById("fName").value.trim();
+  const org = document.getElementById("fOrg").value.trim() || "Без организации";
+  const phone = document.getElementById("fPhone").value.trim();
+  if (!name || !phone) return toast("Укажите ФИО и телефон");
+  toast("Подключение...");
+  await pullDB();
+  let u = (DB.freeUsers || []).find(x => x.phone === phone);
+  if (!u) {
+    u = { id: uid(), name, org, phone, blocked: false, blockMsg: "Бесплатный период завершён.", created: today() };
+    DB.freeUsers.push(u);
+    await pushDB();
+  } else { u.name = name; u.org = org; await pushDB(); }
+  if (u.blocked) return alert(u.blockMsg || "Доступ закрыт.");
+  SESSION = { role: "acc_free", name: u.name, org: u.org, phone: u.phone, cid: "FREE_" + u.phone };
+  localStorage.setItem("du_session", JSON.stringify(SESSION));
+  TAB = "main";
+  render();
+}
+
+function logout() {
+  SESSION = null;
+  localStorage.removeItem("du_session");
+  render();
+}
+
+function doPrint(onlyExtra) {
+  if (onlyExtra) document.body.classList.add("print-extra");
+  window.print();
+  setTimeout(() => document.body.classList.remove("print-extra"), 300);
+}
+
+function downloadCSV(filename, header, rows) {
+  let csv = "﻿" + header + "\n" + rows.join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+  a.download = filename;
+  a.click();
+}
+
+function exportAllExcel(cid) {
+  const c = getComp(cid);
+  const rows = [];
+  rows.push("=== РЕЙСЫ САМОСВАЛОВ ===");
+  rows.push("Дата;Объект;Госномер;Категория;Тоннаж(т);Рейсы;Плечо(км);Пробег(км);Итого тонн;Автор");
+  c.trips.forEach(t => {
+    const r = Number(t.trips||0), w = Number(t.weight||0), d = Number(t.dist||0);
+    rows.push(`${t.date};${t.objName||""};${t.plate};${t.type||""};${w};${r};${d};${r*d};${r*w};${t.author||""}`);
+  });
+  rows.push("\n=== РАБОТА КДМ (24Ч) ===");
+  rows.push("Дата;Время;Госномер КДМ;Вид работ;Реагент(т);Пробег(км);Участок;Автор");
+  c.kdm.forEach(k => rows.push(`${k.date};${k.time};${k.plate};${k.work};${k.mat};${k.dist};${k.road};${k.author}`));
+  rows.push("\n=== СОДЕРЖАНИЕ ДОРОГ ===");
+  rows.push("Дата;Вид работ;Участок;Объём;Автор");
+  c.maint.forEach(m => rows.push(`${m.date};${m.work};${m.road};${m.vol};${m.author}`));
+  rows.push("\n=== ДОПОЛНИТЕЛЬНЫЕ РАБОТЫ ===");
+  rows.push("Дата;Наименование;Место;Объём;Автор");
+  c.extra.forEach(e => rows.push(`${e.date};${e.work};${e.road};${e.vol};${e.author}`));
+  rows.push("\n=== ТАБЕЛЬ ===");
+  rows.push("Дата;ФИО;Должность;Статус;Часы;Автор");
+  c.timesheet.forEach(t => rows.push(`${t.date};${t.name};${t.pos};${t.status};${t.hrs};${t.author}`));
+  downloadCSV(`Doruchet_FULL_${cid}_${today()}.csv`, "ОБЩАЯ СВОДКА ДОР-УЧЁТ PRO", rows);
+}
+
+function exportTripsExcel(cid) {
+  const c = getComp(cid);
+  const rows = c.trips.map(t => {
+    const r = Number(t.trips||0), w = Number(t.weight||0), d = Number(t.dist||0);
+    return `${t.date};${t.objName||""};${t.plate};${t.type||""};${w};${r};${d};${r*d};${r*w};${t.author||""}`;
+  });
+  downloadCSV(`Reisy_${cid}_${today()}.csv`, "Дата;Объект;Госномер;Категория;Тоннаж(т);Рейсы;Плечо(км);Пробег(км);Итого тонн;Автор", rows);
+}
+
+function exportKdmExcel(cid) {
+  const c = getComp(cid);
+  const rows = c.kdm.map(k => `${k.date};${k.time};${k.plate};${k.work};${k.mat};${k.dist};${k.road};${k.author}`);
+  downloadCSV(`KDM_${cid}_${today()}.csv`, "Дата;Время;Госномер КДМ;Вид работ;Реагент(т);Пробег(км);Участок;Автор", rows);
+}
+
+function exportMaintExcel(cid) {
+  const c = getComp(cid);
+  const rows = [];
+  c.maint.forEach(m => rows.push(`${m.date};Основное;${m.work};${m.road};${m.vol};${m.author}`));
+  c.extra.forEach(e => rows.push(`${e.date};Доп. работа;${e.work};${e.road};${e.vol};${e.author}`));
+  downloadCSV(`Soderzhanie_${cid}_${today()}.csv`, "Дата;Тип;Вид работ;Участок;Объём;Автор", rows);
+}
+
+function exportTabelExcel(cid) {
+  const c = getComp(cid);
+  const rows = c.timesheet.map(t => `${t.date};${t.name};${t.pos};${t.status};${t.hrs};${t.author}`);
+  downloadCSV(`Tabel_${cid}_${today()}.csv`, "Дата;ФИО;Должность;Статус;Часы;Автор", rows);
+}
+
+const ALL_ROLES = [
+  "Диспетчер",
+  "Контроль 1",
+  "Контроль 2",
+  "Контроль 3",
+  "Прораб",
+  "Бригадир",
+  "Мастер участка",
+  "Мастер КДМ 24ч",
+  "Мастер содержания",
+  "Учётчик"
+];
+
+function renderLogin() {
+  return `
+  <div class="card" style="text-align:center;margin-top:16px">
+    <h1 style="justify-content:center;color:var(--acc)">🚛 ДорУчёт PRO</h1>
+    <p class="mut">Единая облачная база для телефона и компьютера</p>
+    <div class="status-bar">
+      <span>${CLOUD_STATUS}</span>
+      <button class="btn-sec btn-sm" onclick="pullDB().then(()=>{toast('Обновлено');render()})">Обновить</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Вход по коду доступа</h2>
+    <input id="inpCode" placeholder="Введите 4-значный код (или код Создателя)">
+    <button class="btn-p" onclick="loginCode()">Войти по коду</button>
+  </div>
+  <div class="card">
+    <h2>Бесплатный вход для Учётчика</h2>
+    <p class="mut" style="margin-bottom:8px">Без кода: машины, рейсы, фотоотчёт и печать сводки</p>
+    <input id="fName" placeholder="Ваше ФИО *">
+    <input id="fOrg" placeholder="Организация (если есть)">
+    <input id="fPhone" type="tel" placeholder="Номер телефона *">
+    <button class="btn-ok" style="width:100%" onclick="loginFree()">Войти как Учётчик (бесплатно)</button>
+  </div>`;
+}
+
+function renderCreator() {
+  let h = `
+  <div class="card">
+    <h1><span>👑 Панель Создателя</span> <button class="btn-sec btn-sm" onclick="logout()">Выйти</button></h1>
+    <div class="status-bar" style="margin-bottom:10px">
+      <span>${CLOUD_STATUS}</span>
+      <button class="btn-blu btn-sm" onclick="pullDB().then(()=>{toast('Синхронизировано');render()})">🔄 Синхронизировать</button>
+    </div>
+    <div class="tabs">
+      <button class="tab ${TAB==='codes'?'active':''}" onclick="TAB='codes';render()">Коды (${DB.codes.length})</button>
+      <button class="tab ${TAB==='free'?'active':''}" onclick="TAB='free';render()">Бесплатные (${DB.freeUsers.length})</button>
+      <button class="tab ${TAB==='bugs'?'active':''}" onclick="TAB='bugs';render()">Ошибки (${DB.bugs.length})</button>
+    </div>
+  </div>`;
+
+  if (TAB === "codes") {
+    h += `<div class="card"><h2>Выдать 4-значный код</h2>
+      <input id="cComp" placeholder="Компания / ID организации (одинаковый для всех в компании)">
+      <input id="cName" placeholder="ФИО сотрудника">
+      <select id="cRole">${ALL_ROLES.map(r => `<option value="${r}">${r}</option>`).join("")}</select>
+      <input id="cMonths" type="number" value="6" min="1" max="12" placeholder="Срок (1-12 мес)">
+      <button class="btn-p" onclick="addCode()">Сгенерировать код</button>
+    </div><div class="card"><h2>Выданные коды</h2>
+    ${DB.codes.map((c, i) => `
+      <div class="item">
+        <div class="item-hdr"><span>🔑 ${c.code} — ${c.role}</span><span class="badge">${c.paused ? 'ПАУЗА' : 'до ' + c.expires}</span></div>
+        <div class="mut">Компания: <b>${c.cid}</b> | ${c.name}</div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn-blu btn-sm" onclick="extCode(${i})">+1 мес</button>
+          <button class="btn-sec btn-sm" onclick="pauseCode(${i})">${c.paused ? 'Включить' : 'Пауза'}</button>
+          <button class="btn-err btn-sm" onclick="delCode(${i})">Удалить</button>
+        </div>
+      </div>`).join("") || '<p class="mut">Кодов нет</p>'}</div>`;
+  } else if (TAB === "free") {
+    h += `<div class="card"><h2>Бесплатные учётчики</h2>
+    ${DB.freeUsers.map((u, i) => `
+      <div class="item">
+        <div class="item-hdr"><span>${u.name} (${u.phone})</span><span class="badge" style="color:${u.blocked?'var(--err)':'var(--ok)'}">${u.blocked?'БЛОК':'АКТИВЕН'}</span></div>
+        <div class="mut">Орг: ${u.org} | Дата: ${u.created}</div>
+        <input id="bm_${i}" value="${u.blockMsg||''}" placeholder="Сообщение об окончании периода" style="margin-top:6px">
+        <button class="btn-${u.blocked?'ok':'err'} btn-sm" onclick="blkFree(${i})">${u.blocked?'Разблокировать':'Заблокировать'}</button>
+      </div>`).join("") || '<p class="mut">Пусто</p>'}</div>`;
+  } else {
+    h += `<div class="card"><h2>Сообщения об ошибках</h2>
+    ${DB.bugs.map((b, i) => `
+      <div class="item">
+        <div class="item-hdr"><span>${b.who} (${b.cid})</span><span class="mut">${b.date}</span></div>
+        <p>${b.text}</p>
+        <button class="btn-err btn-sm" style="margin-top:6px" onclick="DB.bugs.splice(${i},1);pushDB();render()">Удалить</button>
+      </div>`).join("") || '<p class="mut">Сообщений нет</p>'}</div>`;
+  }
+  return h;
+}
+
+async function addCode() {
+  const cid = document.getElementById("cComp").value.trim() || "Компания-1";
+  const name = document.getElementById("cName").value.trim() || "Сотрудник";
+  const role = document.getElementById("cRole").value;
+  const m = Math.max(1, Math.min(12, Number(document.getElementById("cMonths").value || 6)));
+  await pullDB();
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  const d = new Date(); d.setMonth(d.getMonth() + m);
+  DB.codes.unshift({ code, cid, name, role, expires: d.toISOString().slice(0, 10), paused: false });
+  getComp(cid);
+  const saved = await pushDB();
+  if (saved) toast("✅ Код " + code + " записан в облако!");
+  render();
+}
+async function extCode(i) { const d = new Date(DB.codes[i].expires || today()); d.setMonth(d.getMonth() + 1); DB.codes[i].expires = d.toISOString().slice(0, 10); await pushDB(); render(); }
+async function pauseCode(i) { DB.codes[i].paused = !DB.codes[i].paused; await pushDB(); render(); }
+async function delCode(i) { if (confirm("Удалить код?")) { DB.codes.splice(i, 1); await pushDB(); render(); } }
+async function blkFree(i) { DB.freeUsers[i].blockMsg = document.getElementById("bm_" + i).value; DB.freeUsers[i].blocked = !DB.freeUsers[i].blocked; await pushDB(); render(); }
+
+function renderWorkspace() {
+  const role = SESSION.role, cid = SESSION.cid, c = getComp(cid);
+  if (role === "acc_free") {
+    const u = (DB.freeUsers || []).find(x => x.phone === SESSION.phone);
+    if (u && u.blocked) { alert(u.blockMsg || "Доступ закрыт."); logout(); return ""; }
+  }
+
+  const isDisp = role === "Диспетчер";
+  const isCtrl = ["Контроль 1", "Контроль 2", "Контроль 3"].includes(role);
+  const canViewAll = isDisp || isCtrl;
+  const isAcc = role === "Учётчик" || role === "acc_free";
+  const isKDM = role === "Мастер КДМ 24ч";
+  const isMaint = role === "Мастер содержания";
+  const isMaster = ["Мастер участка", "Прораб", "Бригадир"].includes(role);
+
+  let tabs = [];
+  if (isDisp) tabs = [
+    {id:"fleet",label:"⚙️ Объекты и База"},
+    {id:"main",label:"📊 Сводка"},
+    {id:"trips",label:"🚛 Рейсы"},
+    {id:"kdm",label:"❄️ КДМ"},
+    {id:"maint",label:"🛣 Содержание"},
+    {id:"tabel",label:"📋 Табель"},
+    {id:"staff",label:"🔑 Коды"}
+  ];
+  else if (isCtrl) tabs = [
+    {id:"main",label:"📊 Сводка"},
+    {id:"trips",label:"🚛 Рейсы"},
+    {id:"kdm",label:"❄️ КДМ"},
+    {id:"maint",label:"🛣 Содержание"},
+    {id:"tabel",label:"📋 Табель"}
+  ];
+  else if (isAcc) tabs = [{id:"main",label:"🚛 Учёт рейсов"},{id:"fleet",label:"⚙️ Объекты и Машины"}];
+  else if (isMaster) tabs = [{id:"main",label:"🚛 Участок и рейсы"},{id:"tabel",label:"📋 Табель"},{id:"shift",label:"✍️ Смена"}];
+  else if (isKDM) tabs = [{id:"kdm",label:"❄️ КДМ 24ч"},{id:"tabel",label:"📋 Табель"},{id:"shift",label:"✍️ Смена"}];
+  else if (isMaint) tabs = [{id:"maint",label:"🛣 Содержание"},{id:"extra",label:"🔧 Доп. работы"},{id:"tabel",label:"📋 Табель"},{id:"shift",label:"✍️ Смена"}];
+
+  if (!tabs.find(t => t.id === TAB)) TAB = tabs[0].id;
+
+  let h = `
+  <div class="card no-print">
+    <h1><span>🚛 ДорУчёт PRO</span>
+      <div style="display:flex;gap:6px">
+        <button class="btn-sec btn-sm" onclick="pullDB().then(()=>{toast('Синхронизировано');render()})">🔄</button>
+        <button class="btn-sec btn-sm" onclick="logout()">Выйти</button>
+      </div>
+    </h1>
+    <div class="mut">${SESSION.name} • <b>${role==='acc_free'?'Учётчик (бесплатно)':role}</b> • ${cid}</div>
+    <div class="status-bar"><span>${CLOUD_STATUS}</span></div>
+    <div class="tabs" style="margin-top:10px">${tabs.map(t => `<button class="tab ${TAB===t.id?'active':''}" onclick="TAB='${t.id}';render()">${t.label}</button>`).join("")}</div>
+  </div>`;
+
+  if ((isAcc && TAB === "fleet") || (isDisp && TAB === "fleet")) {
+    h += `
+    <div class="card">
+      <h2>Объекты и расстояние возки</h2>
+      <div class="row">
+        <input id="obName" placeholder="Название объекта">
+        <input id="obDist" type="number" placeholder="Расстояние (км)">
+      </div>
+      <button class="btn-p" onclick="addObj()">➕ Добавить объект</button>
+      <div style="margin-top:12px">
+        ${c.objects.length === 0 ? '<p class="mut">Список объектов пуст</p>' : c.objects.map((o, i) => {
+          const objMachines = c.fleet.filter(f => f.objId === o.id);
+          return `<div class="item">
+            <div class="item-hdr">
+              <span>📍 ${o.name} — ${o.dist} км</span>
+              <div style="display:flex;gap:6px">
+                <button class="btn-blu btn-sm" onclick="editObj(${i})">Изм.</button>
+                <button class="btn-err btn-sm" onclick="delObj(${i})">Удалить</button>
+              </div>
+            </div>
+            <div class="mut">Машин на объекте (${objMachines.length}): ${objMachines.length ? objMachines.map(m => m.plate + ' (' + m.weight + 'т)').join(', ') : 'нет закреплённых (используется общая база)'}</div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>
+    <div class="card">
+      <h2>Машины на объектах / База техники</h2>
+      <select id="flObj">
+        <option value="ALL">🌐 Все объекты (общая база)</option>
+        ${c.objects.map(o => `<option value="${o.id}">📍 Объект: ${o.name} (${o.dist} км)</option>`).join("")}
+      </select>
+      <div class="row">
+        <input id="flPlate" placeholder="Госномер / марка (напр. Скания)">
+        <input id="flWeight" type="number" placeholder="Тоннаж (т)">
+      </div>
+      <select id="flType" onchange="onFlTypeChange()">
+        <option value="25т">25 тонн (25т)</option>
+        <option value="40т">40 тонн (40т)</option>
+        <option value="Карьерный">Карьерный</option>
+        <option value="Другой">Другой вес (впишите тоннаж выше)</option>
+      </select>
+      <button class="btn-p" onclick="addFleet()">➕ Добавить машину</button>
+      <div style="margin-top:12px">
+        ${c.fleet.length === 0 ? '<p class="mut">Список машин пуст</p>' : c.fleet.map((f, i) => {
+          const obj = c.objects.find(o => o.id === f.objId);
+          const objLabel = obj ? obj.name : "Все объекты (общая база)";
+          return `<div class="item">
+            <div class="item-hdr">
+              <span>🚛 ${f.plate} — ${f.weight} т (${f.type})</span>
+              <div style="display:flex;gap:6px">
+                <button class="btn-blu btn-sm" onclick="editFleet(${i})">Изм.</button>
+                <button class="btn-err btn-sm" onclick="delFleet(${i})">Убрать</button>
+              </div>
+            </div>
+            <div class="mut">Объект: <b>${objLabel}</b></div>
+          </div>`;
+        }).join("")}
+      </div>
+    </div>`;
+  }
+
+  if (canViewAll && TAB === "main") {
+    const tList = c.trips.filter(x => x.date === today());
+    const cat = (tp) => tList.filter(x => x.type === tp).reduce((s, x) => s + Number(x.trips), 0);
+    const sumR = tList.reduce((s, x) => s + Number(x.trips), 0);
+    const sumT = tList.reduce((s, x) => s + Number(x.trips) * Number(x.weight), 0);
+    const sumK = tList.reduce((s, x) => s + Number(x.trips) * Number(x.dist), 0);
+    const kdmCnt = c.kdm.filter(x => x.date === today()).length;
+    const maintCnt = c.maint.filter(x => x.date === today()).length + c.extra.filter(x => x.date === today()).length;
+
+    h += `<div class="card"><h2>Общая сводка за ${today()}</h2>
+      <div class="grid2" style="margin-bottom:8px">
+        <div class="stat"><b>${sumR}</b><span class="mut">Всего рейсов</span></div>
+        <div class="stat"><b>${sumT} т</b><span class="mut">Перевезено тонн</span></div>
+        <div class="stat"><b>${sumK} км</b><span class="mut">Пробег с грузом</span></div>
+        <div class="stat"><b>${cat('Карьерный')} / ${cat('25т')} / ${cat('40т')}</b><span class="mut">Карьер / 25т / 40т</span></div>
+        <div class="stat"><b>${kdmCnt}</b><span class="mut">Записей КДМ</span></div>
+        <div class="stat"><b>${maintCnt}</b><span class="mut">Работ по содержанию</span></div>
+      </div>
+      <div class="row no-print">
+        <button class="btn-blu" onclick="doPrint(false)">🖨 Печать сводки</button>
+        <button class="btn-ok" onclick="exportAllExcel('${cid}')">📥 Выгрузить Excel (Всё)</button>
+      </div>
+    </div>
+    <div class="card"><h3>Сданные сводки учётчиков</h3>
+      ${c.summaries.slice(0,15).map(s => `<div class="item"><b>${s.author}</b> — ${s.date} в ${s.time} <span class="badge">СДАНО</span><div class="mut">${s.info}</div></div>`).join("") || '<p class="mut">Сводки ещё не сданы</p>'}
+    </div>`;
+  }
+
+  if ((isAcc && TAB === "main") || (isMaster && TAB === "main") || (canViewAll && TAB === "trips")) {
+    const tList = c.trips.filter(x => x.date === today());
+    const totR = tList.reduce((s, x) => s + Number(x.trips), 0);
+    const totT = tList.reduce((s, x) => s + Number(x.trips) * Number(x.weight), 0);
+    const firstObjId = c.objects[0] ? c.objects[0].id : "ALL";
+    const initFleet = c.fleet.filter(f => !f.objId || f.objId === "ALL" || f.objId === firstObjId);
+
+    if (!isCtrl) {
+      h += `
+      <div class="card no-print">
+        <h2>Объект и самосвалы</h2>
+        <div class="row">
+          <select id="tObj" onchange="onTripObjChange()" style="flex:2">
+            ${c.objects.map(o => `<option value="${o.id}" data-dist="${o.dist}">${o.name} (${o.dist} км)</option>`).join("")}
+          </select>
+          <button class="btn-sec btn-sm" style="flex:0 0 auto;margin-bottom:8px" onclick="quickObj()">+ Свой объект</button>
+        </div>
+        <select id="tPlate" onchange="syncWeight()">
+          <option value="">-- Выбрать машину объекта --</option>
+          ${initFleet.map(f => `<option value="${f.plate}" data-w="${f.weight}">${f.plate} (${f.weight}т, ${f.type})</option>`).join("")}
+        </select>
+        <div class="row">
+          <input id="tCustomPlate" placeholder="Или впишите свою (напр. Скания)">
+          <input id="tWeight" type="number" placeholder="Вес (т), напр. 60">
+        </div>
+        <div class="row">
+          <input id="tDist" type="number" value="${c.objects[0]?.dist || 15}" placeholder="Плечо (км)">
+          <input id="tCount" type="number" value="1" min="1" placeholder="Рейсов">
+        </div>
+        <input id="tPhoto" type="file" accept="image/*" capture="environment">
+        <button class="btn-p" onclick="addTrip()">➕ Записать рейс</button>
+      </div>`;
+    }
+
+    h += `<div class="card">
+      <h2>Рейсы за ${today()} (Итого: ${totR} рейс. / ${totT} т)</h2>
+      ${tList.map(t => {
+        const idx = c.trips.indexOf(t);
+        return `<div class="item">
+          <div class="item-hdr"><span>🚛 ${t.plate} (${t.weight}т)</span><span class="badge">${t.trips} рейс. = ${t.trips*t.weight} т</span></div>
+          <div class="mut">Объект: ${t.objName} | Плечо: ${t.dist} км (${t.trips*t.dist} км) | ${t.author}</div>
+          ${t.photo ? `<img src="${t.photo}" style="max-height:90px;border-radius:8px;margin-top:6px">` : ''}
+          ${!isCtrl ? `<div class="row no-print" style="margin-top:8px">
+            <button class="btn-ok btn-sm" onclick="incTrip(${idx},1)">+1 рейс</button>
+            <button class="btn-sec btn-sm" onclick="incTrip(${idx},-1)">-1</button>
+            ${isDisp ? `<button class="btn-blu btn-sm" onclick="editTrip(${idx})">Ред.</button>` : ''}
+            <button class="btn-err btn-sm" onclick="delTrip(${idx})">Убрать</button>
+          </div>` : ''}
+        </div>`;
+      }).join("") || '<p class="mut">Записей за сегодня нет</p>'}
+      <div class="row no-print" style="margin-top:10px">
+        ${isAcc ? `<button class="btn-ok" onclick="submitSummary()">✅ Сдать сводку</button>` : ''}
+        <button class="btn-blu" onclick="doPrint(false)">🖨 Печать рейсов</button>
+        ${canViewAll ? `<button class="btn-ok" onclick="exportTripsExcel('${cid}')">📥 Выгрузить Excel</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  if ((isKDM || canViewAll) && TAB === "kdm") {
+    if (!isCtrl) {
+      h += `<div class="card no-print"><h2>Журнал КДМ (24ч)</h2>
+        <input id="kPlate" placeholder="Госномер КДМ">
+        <select id="kWork">
+          <option value="Посыпка ПСС / реагентами">Посыпка ПСС / реагентами</option>
+          <option value="Очистка снега отвалом/щёткой">Очистка снега отвалом/щёткой</option>
+          <option value="Патрулирование">Патрулирование</option>
+        </select>
+        <div class="row"><input id="kMat" type="number" placeholder="Расход реагента/ПСС (т)"><input id="kDist" type="number" placeholder="Пробег (км)"></div>
+        <input id="kRoad" placeholder="Участок дороги (км - км)">
+        <button class="btn-p" onclick="addKDM()">➕ Записать КДМ</button>
+      </div>`;
+    }
+    h += `<div class="card"><h2>Работа КДМ за ${today()}</h2>
+      ${c.kdm.filter(x=>x.date===today()).map(k => `<div class="item"><div class="item-hdr"><span>❄️ ${k.plate} — ${k.work}</span><span class="badge">${k.dist} км / ${k.mat} т</span></div><div class="mut">${k.road} | ${k.time} | ${k.author}</div></div>`).join("") || '<p class="mut">Записей нет</p>'}
+      <div class="row no-print" style="margin-top:8px">
+        <button class="btn-blu" onclick="doPrint(false)">🖨 Печать КДМ</button>
+        ${canViewAll ? `<button class="btn-ok" onclick="exportKdmExcel('${cid}')">📥 Выгрузить Excel</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  if ((isMaint || canViewAll) && TAB === "maint") {
+    if (!isCtrl) {
+      h += `<div class="card no-print"><h2>Содержание дороги</h2>
+        <input id="mWork" placeholder="Вид работ (очистка знаков, ямочный ремонт...)">
+        <div class="row"><input id="mRoad" placeholder="Участок (км - км)"><input id="mVol" placeholder="Объём"></div>
+        <button class="btn-p" onclick="addMaint(false)">➕ Записать работу</button>
+      </div>`;
+    }
+    h += `<div class="card"><h2>Содержание за ${today()}</h2>
+      ${c.maint.filter(x=>x.date===today()).map(m => `<div class="item"><div class="item-hdr"><span>🛣 ${m.work}</span><span class="badge">${m.vol}</span></div><div class="mut">${m.road} | ${m.author}</div></div>`).join("") || '<p class="mut">Записей нет</p>'}
+      ${canViewAll && c.extra.filter(x=>x.date===today()).length ? `
+        <h3 style="margin-top:12px">Дополнительные работы (${today()})</h3>
+        ${c.extra.filter(x=>x.date===today()).map(e => `<div class="item"><div class="item-hdr"><span>🔧 ${e.work}</span><span class="badge">${e.vol}</span></div><div class="mut">${e.road} | ${e.author}</div></div>`).join("")}
+      ` : ''}
+      <div class="row no-print" style="margin-top:8px">
+        <button class="btn-blu" onclick="doPrint(false)">🖨 Печать содержания</button>
+        ${canViewAll ? `<button class="btn-ok" onclick="exportMaintExcel('${cid}')">📥 Выгрузить Excel</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  if (isMaint && TAB === "extra") {
+    h += `<div class="card no-print"><h2>Дополнительные работы</h2>
+      <input id="eWork" placeholder="Наименование доп. работы">
+      <div class="row"><input id="eRoad" placeholder="Место / участок"><input id="eVol" placeholder="Объём / техника"></div>
+      <button class="btn-p" onclick="addMaint(true)">➕ Добавить доп. работу</button>
+    </div>
+    <div class="card extra-print-zone"><h2>Ведомость дополнительных работ (${today()})</h2>
+      ${c.extra.filter(x=>x.date===today()).map(m => `<div class="item"><div class="item-hdr"><span>🔧 ${m.work}</span><span class="badge">${m.vol}</span></div><div class="mut">${m.road} | ${m.author}</div></div>`).join("") || '<p class="mut">Доп. работ нет</p>'}
+      <button class="btn-ok no-print" style="margin-top:8px;width:100%" onclick="doPrint(true)">🖨 Печать ТОЛЬКО доп. работ</button>
+    </div>`;
+  }
+
+  if ((isMaster || isKDM || isMaint || canViewAll) && TAB === "tabel") {
+    const sts = isMaint ? ["На работе", "Не выходил", "Админ. отпуск", "Больничный", "Выходной"] : ["На работе", "Не выходил", "Выходной"];
+    if (!isCtrl) {
+      h += `<div class="card no-print"><h2>Табель смены (${today()})</h2>
+        <div class="row"><input id="tbName" placeholder="ФИО работника"><input id="tbPos" placeholder="Должность"></div>
+        <div class="row"><select id="tbStat">${sts.map(s => `<option value="${s}">${s}</option>`).join("")}</select><input id="tbHrs" type="number" value="8" placeholder="Часы"></div>
+        <button class="btn-p" onclick="addTabel()">➕ Внести в табель</button>
+      </div>`;
+    }
+    h += `<div class="card"><h2>Табель за ${today()}</h2>
+      ${c.timesheet.filter(x=>x.date===today()).map(t => `<div class="item"><div class="item-hdr"><span>👷 ${t.name} (${t.pos})</span><span class="badge">${t.status} (${t.hrs}ч)</span></div><div class="mut">${t.author}</div></div>`).join("") || '<p class="mut">Табель пуст</p>'}
+      <div class="row no-print" style="margin-top:8px">
+        <button class="btn-blu" onclick="doPrint(false)">🖨 Печать табеля</button>
+        ${canViewAll ? `<button class="btn-ok" onclick="exportTabelExcel('${cid}')">📥 Выгрузить Excel</button>` : ''}
+      </div>
+    </div>`;
+  }
+
+  if ((isMaster || isKDM || isMaint) && TAB === "shift") {
+    const myS = c.shifts.filter(s => s.date === today() && s.author === SESSION.name);
+    h += `<div class="card"><h2>Подпись смены</h2>
+      <input id="shSign" value="${SESSION.name}" placeholder="ФИО для подписи">
+      <div class="row">
+        <button class="btn-ok" onclick="signShift('Открытие смены')">✍️ Открыть смену</button>
+        <button class="btn-err" onclick="signShift('Закрытие смены')">🔒 Закрыть смену</button>
+      </div>
+      <div style="margin-top:10px">${myS.map(s => `<div class="item"><b>${s.type}</b> в ${s.time} — Подпись: <i>${s.sign}</i></div>`).join("")}</div>
+    </div>`;
+  }
+
+  if (isDisp && TAB === "staff") {
+    const staffRoles = ["Контроль 1", "Контроль 2", "Контроль 3", "Прораб", "Бригадир", "Мастер участка", "Мастер КДМ 24ч", "Мастер содержания", "Учётчик"];
+    const myC = (DB.codes || []).filter(x => x.cid === cid && x.role !== "Диспетчер");
+    h += `<div class="card"><h2>Выдать код сотруднику</h2>
+      <input id="stName" placeholder="ФИО сотрудника">
+      <select id="stRole">${staffRoles.map(r => `<option value="${r}">${r}</option>`).join("")}</select>
+      <button class="btn-p" onclick="addStaffCode()">🔑 Создать 4-значный код</button>
+    </div>
+    <div class="card"><h2>Коды сотрудников (${cid})</h2>
+      ${myC.map(x => `<div class="item"><div class="item-hdr"><span>🔑 ${x.code} — ${x.name}</span><span class="badge">${x.role}</span></div><div class="mut">до ${x.expires}</div></div>`).join("") || '<p class="mut">Пусто</p>'}
+    </div>`;
+  }
+
+  h += `<div class="card no-print" style="margin-top:16px"><div class="row"><input id="bugTxt" placeholder="Сообщить об ошибке Создателю..." style="margin:0"><button class="btn-sec" style="flex:0 0 auto" onclick="sendBug()">Отправить</button></div></div>`;
+  return h;
+}
+
+function onTripObjChange() {
+  const s = document.getElementById("tObj");
+  if (!s || s.selectedIndex < 0) return;
+  const o = s.options[s.selectedIndex];
+  const objId = s.value;
+  if (o) document.getElementById("tDist").value = o.getAttribute("data-dist");
+  const c = getComp(SESSION.cid);
+  const filtered = c.fleet.filter(f => !f.objId || f.objId === "ALL" || f.objId === objId);
+  const pSel = document.getElementById("tPlate");
+  if (pSel) {
+    pSel.innerHTML = '<option value="">-- Выбрать машину объекта --</option>' +
+      filtered.map(f => `<option value="${f.plate}" data-w="${f.weight}">${f.plate} (${f.weight}т, ${f.type})</option>`).join("");
+  }
+}
+
+function syncWeight() {
+  const s = document.getElementById("tPlate");
+  if (!s || s.selectedIndex < 0) return;
+  const o = s.options[s.selectedIndex];
+  if (o && o.value) { document.getElementById("tWeight").value = o.getAttribute("data-w"); document.getElementById("tCustomPlate").value = o.value; }
+}
+function onFlTypeChange() {
+  const tp = document.getElementById("flType").value, wInp = document.getElementById("flWeight");
+  if (tp === "25т") wInp.value = 25;
+  else if (tp === "40т") wInp.value = 40;
+  else { wInp.value = ""; wInp.focus(); }
+}
+async function quickObj() {
+  const name = prompt("Название нового объекта:");
+  if (!name || !name.trim()) return;
+  const dist = Number(prompt("Расстояние возки (км):", "15") || 0);
+  getComp(SESSION.cid).objects.push({ id: uid(), name: name.trim(), dist });
+  await pushDB(); toast("Объект добавлен"); render();
+}
+async function addObj() {
+  const name = document.getElementById("obName").value.trim(), dist = Number(document.getElementById("obDist").value || 0);
+  if (!name) return toast("Введите название объекта");
+  getComp(SESSION.cid).objects.push({ id: uid(), name, dist });
+  await pushDB(); toast("Объект добавлен"); render();
+}
+async function editObj(i) {
+  const o = getComp(SESSION.cid).objects[i];
+  const nName = prompt("Название объекта:", o.name); if (nName === null || !nName.trim()) return;
+  const nDist = prompt("Расстояние возки (км):", o.dist); if (nDist === null) return;
+  o.name = nName.trim(); o.dist = Number(nDist || 0);
+  await pushDB(); toast("Объект обновлён"); render();
+}
+async function delObj(i) { getComp(SESSION.cid).objects.splice(i, 1); await pushDB(); toast("Объект удалён"); render(); }
+
+async function addFleet() {
+  const plate = document.getElementById("flPlate").value.trim().toUpperCase();
+  const type = document.getElementById("flType").value;
+  const objId = document.getElementById("flObj") ? document.getElementById("flObj").value : "ALL";
+  let weight = Number(document.getElementById("flWeight").value || 0);
+  if (!weight && type === "25т") weight = 25;
+  if (!weight && type === "40т") weight = 40;
+  if (!plate) return toast("Введите госномер или марку");
+  if (!weight) return toast("Укажите тоннаж (т)");
+  getComp(SESSION.cid).fleet.push({ plate, weight, type, objId });
+  await pushDB(); toast("Машина добавлена"); render();
+}
+async function editFleet(i) {
+  const f = getComp(SESSION.cid).fleet[i];
+  const nPlate = prompt("Госномер / марка:", f.plate); if (nPlate === null || !nPlate.trim()) return;
+  const nW = prompt("Тоннаж (т):", f.weight); if (nW === null) return;
+  f.plate = nPlate.trim().toUpperCase(); f.weight = Number(nW || f.weight);
+  await pushDB(); toast("Машина обновлена"); render();
+}
+async function delFleet(i) { getComp(SESSION.cid).fleet.splice(i, 1); await pushDB(); toast("Машина убрана"); render(); }
+
+async function addTrip() {
+  const c = getComp(SESSION.cid), sObj = document.getElementById("tObj");
+  const objId = sObj ? sObj.value : "";
+  const objName = (sObj && sObj.selectedIndex >= 0) ? sObj.options[sObj.selectedIndex].text.split(" (")[0] : "Без объекта";
+  const plate = (document.getElementById("tCustomPlate").value.trim() || document.getElementById("tPlate").value).toUpperCase();
+  const weight = Number(document.getElementById("tWeight").value || 0);
+  const dist = Number(document.getElementById("tDist").value || 0);
+  const trips = Number(document.getElementById("tCount").value || 1);
+  if (!plate || !weight) return toast("Укажите машину и вес");
+  const fl = c.fleet.find(x => x.plate === plate);
+  let photo = "";
+  const file = document.getElementById("tPhoto").files[0];
+  if (file) photo = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(file); });
+  c.trips.unshift({ date: today(), objId, objName, plate, type: fl ? fl.type : "Другой", weight, dist, trips, photo, author: SESSION.name });
+  await pushDB(); toast("Рейс записан"); render();
+}
+async function incTrip(i, d) { const c = getComp(SESSION.cid); c.trips[i].trips = Math.max(1, Number(c.trips[i].trips) + d); await pushDB(); render(); }
+async function delTrip(i) { getComp(SESSION.cid).trips.splice(i, 1); await pushDB(); render(); }
+async function editTrip(i) {
+  const t = getComp(SESSION.cid).trips[i];
+  const nr = prompt("Рейсов:", t.trips); if (nr === null) return;
+  const nw = prompt("Тоннаж (т):", t.weight); if (nw === null) return;
+  t.trips = Number(nr); t.weight = Number(nw); await pushDB(); render();
+}
+async function submitSummary() {
+  const c = getComp(SESSION.cid), tL = c.trips.filter(x => x.date === today() && x.author === SESSION.name);
+  const r = tL.reduce((s, x) => s + Number(x.trips), 0), t = tL.reduce((s, x) => s + Number(x.trips) * Number(x.weight), 0);
+  c.summaries.unshift({ date: today(), time: nowTime(), author: SESSION.name, info: `Машин: ${tL.length}, Рейсов: ${r}, Тонн: ${t}` });
+  await pushDB(); toast("Сводка сдана в " + nowTime()); render();
+}
+async function addKDM() {
+  const plate = document.getElementById("kPlate").value.trim().toUpperCase();
+  if (!plate) return toast("Укажите номер КДМ");
+  getComp(SESSION.cid).kdm.unshift({ date: today(), time: nowTime(), plate, work: document.getElementById("kWork").value, mat: Number(document.getElementById("kMat").value||0), dist: Number(document.getElementById("kDist").value||0), road: document.getElementById("kRoad").value.trim(), author: SESSION.name });
+  await pushDB(); render();
+}
+async function addMaint(ex) {
+  const work = document.getElementById(ex?"eWork":"mWork").value.trim();
+  if (!work) return toast("Укажите вид работ");
+  const item = { date: today(), work, road: document.getElementById(ex?"eRoad":"mRoad").value.trim(), vol: document.getElementById(ex?"eVol":"mVol").value.trim(), author: SESSION.name };
+  if (ex) getComp(SESSION.cid).extra.unshift(item); else getComp(SESSION.cid).maint.unshift(item);
+  await pushDB(); render();
+}
+async function addTabel() {
+  const name = document.getElementById("tbName").value.trim();
+  if (!name) return toast("Укажите ФИО");
+  getComp(SESSION.cid).timesheet.unshift({ date: today(), name, pos: document.getElementById("tbPos").value.trim()||"Рабочий", status: document.getElementById("tbStat").value, hrs: Number(document.getElementById("tbHrs").value||0), author: SESSION.name });
+  await pushDB(); render();
+}
+async function signShift(type) {
+  const sign = document.getElementById("shSign").value.trim();
+  if (!sign) return toast("Введите подпись");
+  getComp(SESSION.cid).shifts.unshift({ date: today(), time: nowTime(), type, sign, author: SESSION.name });
+  await pushDB(); toast(type + " зафиксировано"); render();
+}
+async function addStaffCode() {
+  const name = document.getElementById("stName").value.trim(), role = document.getElementById("stRole").value;
+  if (!name) return toast("Введите ФИО");
+  await pullDB();
+  const code = String(Math.floor(1000 + Math.random() * 9000));
+  const disp = DB.codes.find(x => x.cid === SESSION.cid && x.role === "Диспетчер");
+  DB.codes.unshift({ code, cid: SESSION.cid, name, role, expires: disp ? disp.expires : "2027-12-31", paused: false });
+  const saved = await pushDB();
+  if (saved) toast("✅ Код " + code + " сохранён в облако!");
+  render();
+}
+async function sendBug() {
+  const text = document.getElementById("bugTxt").value.trim(); if (!text) return;
+  DB.bugs.unshift({ date: today() + " " + nowTime(), who: SESSION.name, cid: SESSION.cid, text });
+  await pushDB(); document.getElementById("bugTxt").value = ""; toast("Отправлено Создателю");
+}
+
+function render() {
+  const app = document.getElementById("app");
+  if (!SESSION) app.innerHTML = renderLogin();
+  else if (SESSION.role === "creator") app.innerHTML = renderCreator();
+  else app.innerHTML = renderWorkspace();
+}
+
+render();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+pullDB().then(render);
+</script>
+</body>
+</html>

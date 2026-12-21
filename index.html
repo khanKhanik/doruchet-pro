@@ -153,6 +153,24 @@ function getComp(cid) {
 const today = () => new Date().toISOString().slice(0, 10);
 const nowTime = () => new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
 const uid = () => Math.random().toString(36).slice(2, 9);
+async function shareApp() {
+  const shareData = {
+    title: 'ДорУчёт PRO',
+    text: 'Удобный учёт рейсов самосвалов, работы КДМ и табелей. Откройте ссылку и нажмите «Добавить на главный экран»:',
+        url: window.location.href
+
+  };
+
+  try {
+    if (navigator.share) {
+      await navigator.share(shareData);
+    } else {
+      await navigator.clipboard.writeText(shareData.url);
+      toast('Ссылка на приложение скопирована!');
+    }
+  } catch (err) {}
+}
+
 
 async function loginCode() {
   const inp = document.getElementById("inpCode");
@@ -305,7 +323,12 @@ function renderLogin() {
     <input id="fOrg" placeholder="Организация (если есть)">
     <input id="fPhone" type="tel" placeholder="Номер телефона *">
     <button class="btn-ok" style="width:100%" onclick="loginFree()">Войти как Учётчик (бесплатно)</button>
-  </div>`;
+  </div>  <div class="card">
+    <h2>Поделиться приложением</h2>
+    <p class="mut" style="margin-bottom:8px">Отправьте ссылку коллегам для установки на телефон или ПК</p>
+    <button class="btn-blu" style="width:100%" onclick="shareApp()">📤 Поделиться ссылкой</button>
+  </div>
+`;
 }
 
 function renderCreator() {

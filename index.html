@@ -334,7 +334,8 @@ function renderLogin() {
 function renderCreator() {
   let h = `
   <div class="card">
-    <h1><span>👑 Панель Создателя</span> <button class="btn-sec btn-sm" onclick="logout()">Выйти</button></h1>
+        <h1><span>👑 Панель Создателя</span> <div><button class="btn-blu btn-sm" onclick="shareApp()">📤 Поделиться</button> <button class="btn-sec btn-sm" onclick="logout()">Выйти</button></div></h1>
+
     <div class="status-bar" style="margin-bottom:10px">
       <span>${CLOUD_STATUS}</span>
       <button class="btn-blu btn-sm" onclick="pullDB().then(()=>{toast('Синхронизировано');render()})">🔄 Синхронизировать</button>
@@ -446,10 +447,12 @@ function renderWorkspace() {
   let h = `
   <div class="card no-print">
     <h1><span>🚛 ДорУчёт PRO</span>
-      <div style="display:flex;gap:6px">
-        <button class="btn-sec btn-sm" onclick="pullDB().then(()=>{toast('Синхронизировано');render()})">🔄</button>
-        <button class="btn-sec btn-sm" onclick="logout()">Выйти</button>
-      </div>
+          <div style="display:flex;gap:6px">
+      <button class="btn-sec btn-sm" onclick="pullDB().then(()=>{toast('Синхронизировано');render()})">🔄</button>
+      <button class="btn-blu btn-sm" onclick="shareApp()">📤 Поделиться</button>
+      <button class="btn-sec btn-sm" onclick="logout()">Выйти</button>
+    </div>
+
     </h1>
     <div class="mut">${SESSION.name} • <b>${role==='acc_free'?'Учётчик (бесплатно)':role}</b> • ${cid}</div>
     <div class="status-bar"><span>${CLOUD_STATUS}</span></div>
